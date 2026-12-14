@@ -1,6 +1,17 @@
+import { SPEED_PRESETS } from './actions.js'
+
+function formatSpeedPretty(speed) {
+	if (speed === 0) return '0x'
+	const abs = Math.abs(speed)
+	const sign = speed < 0 ? '-' : ''
+	if (abs >= 1) return `${sign}${abs.toFixed(1)}x`
+	return `${sign}${Math.round(abs * 100)}%`
+}
+
 export function getVariables() {
 	const variables = [
 		{ name: 'Playback Rate', variableId: 'playback_rate' },
+		{ name: 'Playback Rate (Pretty)', variableId: 'playback_rate_pretty' },
 		{ name: 'Remaining Time', variableId: 'remaining_time' },
 		{ name: 'Remaining Timecode', variableId: 'remaining_timecode' },
 		{ name: 'Current Time', variableId: 'current_time' },
@@ -24,6 +35,7 @@ export function getVariables() {
 		{ name: 'Application Build', variableId: 'application_build_number' },
 		{ name: 'Computer Name', variableId: 'computer_name' },
 		{ name: 'Demo Mode', variableId: 'application_in_demo' },
+		{ name: 'Playback Speed Preset', variableId: 'speed_preset' },
 	]
 
 	return variables
@@ -35,6 +47,7 @@ export function updateSourceVariables() {
 	// Status variables
 	if (this.status) {
 		values.playback_rate = this.status.playback_rate ?? 0
+		values.playback_rate_pretty = formatSpeedPretty(values.playback_rate)
 		values.remaining_time = this.status.remaining_time ?? 0
 		values.remaining_timecode = this.status.remaining_timecode ?? '00:00:00:00'
 		values.current_time = this.status.current_time ?? 0
@@ -85,6 +98,14 @@ export function updateSourceVariables() {
 		values.application_build_number = this.info.application_build_number ?? 'N/A'
 		values.computer_name = this.info.computer_name ?? 'N/A'
 		values.application_in_demo = this.info.application_in_demo ? 'Yes' : 'No'
+	}
+
+	// Speed dial variables
+	if (this.currentPreset) {
+		const preset = SPEED_PRESETS[this.currentPreset]
+		if (preset) {
+			values.speed_preset = preset.name
+		}
 	}
 
 	this.setVariableValues(values)

@@ -1,5 +1,5 @@
 import { InstanceBase, Regex, runEntrypoint } from '@companion-module/base'
-import { getActions } from './actions.js'
+import { getActions, SPEED_PRESETS } from './actions.js'
 import { getPresets } from './presets.js'
 import { getVariables, updateSourceVariables } from './variables.js'
 import { getFeedbacks } from './feedbacks.js'
@@ -26,9 +26,13 @@ class MReplayInstance extends InstanceBase {
 		this.markerList = []
 		this.playlists = {}
 		this.playlistList = []
+		this.clips = {}
 		this.status = {}
 		this.info = {}
 		this.errorCount = 0
+
+		// Playback speed dial state
+		this.currentPreset = SPEED_PRESETS[this.config?.speed_preset] ? this.config.speed_preset : 'standard'
 
 		this.updateStatus('connecting')
 		this.errorCount = 0
@@ -61,9 +65,18 @@ class MReplayInstance extends InstanceBase {
 		this.markerList = []
 		this.playlists = {}
 		this.playlistList = []
+		this.clips = {}
 		this.status = {}
 		this.info = {}
 		this.stopPolling()
+	}
+
+	updateSpeedVariables() {
+		const preset = SPEED_PRESETS[this.currentPreset]
+		if (!preset) return
+		this.setVariableValues({
+			speed_preset: preset.name,
+		})
 	}
 
 	getConfigFields() {
@@ -90,6 +103,14 @@ class MReplayInstance extends InstanceBase {
 				default: '',
 				width: 6,
 			},
+			{
+				type: 'dropdown',
+				id: 'speed_preset',
+				label: 'Default Playback Speed Preset',
+				default: 'standard',
+				width: 6,
+				choices: Object.entries(SPEED_PRESETS).map(([id, p]) => ({ id, label: p.name })),
+			},
 		]
 	}
 
@@ -106,6 +127,11 @@ class MReplayInstance extends InstanceBase {
 			this.password = config.password !== '' ? `?password=${this.config.password}` : ''
 			resetConnection = true
 		}
+		if (this.config.speed_preset != config.speed_preset) {
+			this.currentPreset = SPEED_PRESETS[config.speed_preset] ? config.speed_preset : 'standard'
+			this.updateSpeedVariables()
+		}
+
 		this.config = config
 
 		if (resetConnection === true) {
@@ -136,12 +162,19 @@ class MReplayInstance extends InstanceBase {
 
 	setupPolling() {
 		this.stopPolling()
-		// Fast poll: status, markers, and outputs (every 1 second when connected)
+		// Fast poll: status, markers, and outputs
 		this.poll = setInterval(() => {
 			this.sendCommand('markers', 'GET')
 			this.sendCommand('outputs', 'GET')
 			this.sendCommand('status', 'GET')
 		}, this.fastPollingInterval)
+
+		// Clips poll: kept on its own fixed 1 second cadence, independent of
+		// fastPollingInterval, since clips is the heaviest/most frequently
+		// changing collection and doesn't need to track the status poll rate.
+		this.clipsPoll = setInterval(() => {
+			this.sendCommand('clips', 'GET')
+		}, 1000)
 
 		// Slow poll: inputs, playlists, and info (every 60 seconds)
 		this.slowPoll = setInterval(() => {
@@ -155,6 +188,10 @@ class MReplayInstance extends InstanceBase {
 		if (this.poll) {
 			clearInterval(this.poll)
 			this.poll = null
+		}
+		if (this.clipsPoll) {
+			clearInterval(this.clipsPoll)
+			this.clipsPoll = null
 		}
 		if (this.slowPoll) {
 			clearInterval(this.slowPoll)
@@ -202,7 +239,7 @@ class MReplayInstance extends InstanceBase {
 						this.updateStatus('connection_failure')
 						this.log('error', 'Unable to connect to M|Replay')
 					}
-					if (this.errorCount > 60 && this.fastPollingInterval == 1000) {
+					if (this.errorCount > 60 && this.fastPollingInterval == 333) {
 						this.fastPollingInterval = 5000
 						this.setupPolling()
 					}
@@ -217,6 +254,18 @@ class MReplayInstance extends InstanceBase {
 			})
 	}
 
+	async fetchCommand(cmd) {
+		const url = `http://${this.config.host}:${this.config.port}/${cmd}${this.password}`
+		try {
+			const res = await fetch(url)
+			if (res.status !== 200) return null
+			return await res.json()
+		} catch (err) {
+			this.log('error', `Request failed: ${String(err)}`)
+			return null
+		}
+	}
+
 	processStatus(result) {
 		if (result.status !== undefined) {
 			switch (result.status) {
@@ -224,7 +273,7 @@ class MReplayInstance extends InstanceBase {
 					if (this.errorCount > 0 || this.awaitingConnection == true) {
 						this.errorCount = 0
 						this.awaitingConnection = false
-						this.fastPollingInterval = 1000
+						this.fastPollingInterval = 333
 						this.setupPolling()
 						this.updateStatus('ok')
 						this.log('info', 'Connected to M|Replay')
@@ -263,7 +312,7 @@ class MReplayInstance extends InstanceBase {
 		} else {
 			this.log('warn', 'Unable to determine status')
 		}
-		if (this.errorCount > 60 && this.fastPollingInterval == 1000) {
+		if (this.errorCount > 60 && this.fastPollingInterval == 333) {
 			this.fastPollingInterval = 5000
 			this.setupPolling()
 		}
@@ -346,6 +395,23 @@ class MReplayInstance extends InstanceBase {
 				this.initVariables()
 				this.initPresets()
 			}
+		} else if (cmd.match('/clips') && data && Array.isArray(data)) {
+			// Unlike inputs/outputs/playlists/markers, nothing derives action,
+			// feedback, variable, or preset definitions from the clip list (no
+			// dropdown offers individual clips), so there's no need to re-init
+			// those on count change here - clips are also the most frequently
+			// changing collection during a live event, making that re-init
+			// needlessly expensive if it were present.
+			this.clips = {}
+
+			for (let clip of data) {
+				if (clip.unique_id) {
+					this.clips[clip.unique_id] = clip
+				}
+			}
+
+			this.checkFeedbacks()
+			this.updateSourceVariables()
 		} else if (cmd.match('/playlists') && data && Array.isArray(data)) {
 			let originalPlaylistCount = Object.keys(this.playlists).length
 			let newPlaylistCount = data.length

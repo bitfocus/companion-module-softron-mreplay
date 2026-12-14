@@ -7,6 +7,7 @@ Allows you to control [M|Replay](https://softron.tv/products/mreplay) from Softr
 - In the M|Replay app > Preferences > General > HTTP Remote Control, enable remote control
 - By default, M|Replay uses port 8090. You can change this if needed, just remember to edit the port in the module settings to match
 - If you enable a password in M|Replay, you must provide a password in the module settings
+- Default Playback Speed Preset: which speed step preset (Standard or Fine) the Playback Speed Dial actions use by default
 
 ### Available Actions
 
@@ -19,6 +20,9 @@ Allows you to control [M|Replay](https://softron.tv/products/mreplay) from Softr
 
 - Set Playback Rate (supports -32x to 32x, including fractional speeds)
 - Go to Position (supports live, playhead, absolute, in point, out point references)
+- Playback Speed - Increase / Decrease (steps through the current speed preset's values)
+- Playback Speed - Reset to 1x
+- Playback Speed - Set Preset (switches between the Standard and Fine step presets)
 
 **Markers & Clips:**
 
@@ -32,6 +36,10 @@ Allows you to control [M|Replay](https://softron.tv/products/mreplay) from Softr
 - Stop Playlist
 - Skip Next/Previous
 - Play/Pause Specific Clip in Playlist
+- Add Clip to Playlist (place an existing browser clip into a chosen playlist, with camera and speed; the clip can be referenced by index, name, or unique ID, with `-1` meaning the most recently created clip)
+- Add Clip to Current Playlist (same, targeting whichever playlist is currently shown at the front)
+
+Add Clip actions accept a playback speed from -32x to 32x, but any forward (positive) speed faster than 1x is rejected with a log warning and the clip is not added - only forward 1x, forward slow motion (0x to just under 1x), and any reverse speed are supported. This is a limitation of M|Replay's own API for playlist items, not a module setting.
 
 ### Available Feedbacks
 
@@ -42,6 +50,7 @@ Allows you to control [M|Replay](https://softron.tv/products/mreplay) from Softr
 - Playback Playing - Change style when playback is active (rate > 0)
 - Playback Paused - Change style when playback is paused (rate = 0)
 - Playback Reverse - Change style when playing in reverse (rate < 0)
+- Playback Speed At - Change style when playback is at the current speed preset's fastest/slowest step, exactly normal (1x), or a custom speed you choose (variable-capable)
 - Loop Recording Active - Change style when loop recording is enabled
 
 ### Available Variables
@@ -49,6 +58,8 @@ Allows you to control [M|Replay](https://softron.tv/products/mreplay) from Softr
 **Status Variables:**
 
 - playback_rate - Current playback rate
+- playback_rate_pretty - Current playback rate, formatted for display (e.g. "2.0x", "66%")
+- speed_preset - Name of the currently active speed step preset (Standard or Fine)
 - remaining_time / remaining_timecode - Time remaining in session
 - current_time / current_timecode - Current position
 - playhead_time / playhead_timecode - Playhead position
@@ -106,3 +117,7 @@ Allows you to control [M|Replay](https://softron.tv/products/mreplay) from Softr
 **Playlist Control:**
 
 - Dynamic presets for Play, Pause, Stop, Skip Next/Previous for each playlist
+
+**Playback Speed Dial:**
+
+- Increase, Decrease, and Reset to 1x, with feedback for at-max/at-min/at-normal states
