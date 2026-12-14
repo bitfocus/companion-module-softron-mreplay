@@ -279,7 +279,7 @@ export function getPresets() {
 					{
 						actionId: 'createMarker',
 						options: {
-							markerName: 'Marker',
+							markerName: 'Live',
 							reference: 'live',
 							time: '0',
 						},
@@ -308,7 +308,7 @@ export function getPresets() {
 					{
 						actionId: 'createMarker',
 						options: {
-							markerName: 'Marker',
+							markerName: 'Play',
 							reference: 'playhead',
 							time: '0',
 						},
