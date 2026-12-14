@@ -39,6 +39,8 @@ Allows you to control [M|Replay](https://softron.tv/products/mreplay) from Softr
 - Add Clip to Playlist (place an existing browser clip into a chosen playlist, with camera and speed; the clip can be referenced by index, name, or unique ID, with `-1` meaning the most recently created clip)
 - Add Clip to Current Playlist (same, targeting whichever playlist is currently shown at the front)
 
+The Playlist field on these actions offers a dropdown of known playlists, but also accepts a typed value: a zero-based index (`0`, `1`, `2`...), a unique ID, a display name, `-1` for whichever playlist is currently selected on screen, or a Companion variable (e.g. bound to a button or a knob) resolving to any of those. This makes it possible to target a playlist dynamically rather than picking a fixed one at configuration time. The clip/item reference fields on these actions (Clip Index/ID/Name, Clip) also support Companion variables.
+
 Add Clip actions accept a playback speed from -32x to 32x, but any forward (positive) speed faster than 1x is rejected with a log warning and the clip is not added - only forward 1x, forward slow motion (0x to just under 1x), and any reverse speed are supported. This is a limitation of M|Replay's own API for playlist items, not a module setting.
 
 ### Available Feedbacks

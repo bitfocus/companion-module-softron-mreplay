@@ -58,7 +58,7 @@ async function postClipToPlaylistItem(action, playlistId) {
 		params.playback_rate = rate
 	}
 
-	this.sendCommand(`playlists/${playlistId}/items`, 'POST', params)
+	this.sendCommand(`playlists/${encodeURIComponent(playlistId)}/items`, 'POST', params)
 }
 
 function findNearestStepIndex(steps, rate) {
@@ -436,15 +436,17 @@ export function getActions() {
 		options: [
 			{
 				type: 'dropdown',
-				label: 'Playlist',
+				label: 'Playlist (or type an index, -1 for current, or a variable)',
 				id: 'playlist',
 				default: this.playlistListDefault,
 				choices: this.playlistList,
+				allowCustom: true,
 				required: true,
 			},
 		],
-		callback: (action) => {
-			cmd = `playlists/${action.options.playlist}/play`
+		callback: async (action) => {
+			const playlistRef = await this.parseVariablesInString(action.options.playlist)
+			cmd = `playlists/${encodeURIComponent(playlistRef)}/play`
 			type = 'GET'
 			this.sendCommand(cmd, type)
 		},
@@ -455,15 +457,17 @@ export function getActions() {
 		options: [
 			{
 				type: 'dropdown',
-				label: 'Playlist',
+				label: 'Playlist (or type an index, -1 for current, or a variable)',
 				id: 'playlist',
 				default: this.playlistListDefault,
 				choices: this.playlistList,
+				allowCustom: true,
 				required: true,
 			},
 		],
-		callback: (action) => {
-			cmd = `playlists/${action.options.playlist}/pause`
+		callback: async (action) => {
+			const playlistRef = await this.parseVariablesInString(action.options.playlist)
+			cmd = `playlists/${encodeURIComponent(playlistRef)}/pause`
 			type = 'GET'
 			this.sendCommand(cmd, type)
 		},
@@ -474,15 +478,17 @@ export function getActions() {
 		options: [
 			{
 				type: 'dropdown',
-				label: 'Playlist',
+				label: 'Playlist (or type an index, -1 for current, or a variable)',
 				id: 'playlist',
 				default: this.playlistListDefault,
 				choices: this.playlistList,
+				allowCustom: true,
 				required: true,
 			},
 		],
-		callback: (action) => {
-			cmd = `playlists/${action.options.playlist}/stop`
+		callback: async (action) => {
+			const playlistRef = await this.parseVariablesInString(action.options.playlist)
+			cmd = `playlists/${encodeURIComponent(playlistRef)}/stop`
 			type = 'GET'
 			this.sendCommand(cmd, type)
 		},
@@ -493,15 +499,17 @@ export function getActions() {
 		options: [
 			{
 				type: 'dropdown',
-				label: 'Playlist',
+				label: 'Playlist (or type an index, -1 for current, or a variable)',
 				id: 'playlist',
 				default: this.playlistListDefault,
 				choices: this.playlistList,
+				allowCustom: true,
 				required: true,
 			},
 		],
-		callback: (action) => {
-			cmd = `playlists/${action.options.playlist}/skip_previous`
+		callback: async (action) => {
+			const playlistRef = await this.parseVariablesInString(action.options.playlist)
+			cmd = `playlists/${encodeURIComponent(playlistRef)}/skip_previous`
 			type = 'GET'
 			this.sendCommand(cmd, type)
 		},
@@ -512,15 +520,17 @@ export function getActions() {
 		options: [
 			{
 				type: 'dropdown',
-				label: 'Playlist',
+				label: 'Playlist (or type an index, -1 for current, or a variable)',
 				id: 'playlist',
 				default: this.playlistListDefault,
 				choices: this.playlistList,
+				allowCustom: true,
 				required: true,
 			},
 		],
-		callback: (action) => {
-			cmd = `playlists/${action.options.playlist}/skip_next`
+		callback: async (action) => {
+			const playlistRef = await this.parseVariablesInString(action.options.playlist)
+			cmd = `playlists/${encodeURIComponent(playlistRef)}/skip_next`
 			type = 'GET'
 			this.sendCommand(cmd, type)
 		},
@@ -531,22 +541,26 @@ export function getActions() {
 		options: [
 			{
 				type: 'dropdown',
-				label: 'Playlist',
+				label: 'Playlist (or type an index, -1 for current, or a variable)',
 				id: 'playlist',
 				default: this.playlistListDefault,
 				choices: this.playlistList,
+				allowCustom: true,
 				required: true,
 			},
 			{
 				type: 'textinput',
+				useVariables: true,
 				label: 'Clip Index/ID/Name',
 				id: 'item',
 				default: '0',
 				required: true,
 			},
 		],
-		callback: (action) => {
-			cmd = `playlists/${action.options.playlist}/items/${action.options.item}/play`
+		callback: async (action) => {
+			const playlistRef = await this.parseVariablesInString(action.options.playlist)
+			const itemRef = await this.parseVariablesInString(action.options.item)
+			cmd = `playlists/${encodeURIComponent(playlistRef)}/items/${encodeURIComponent(itemRef)}/play`
 			type = 'GET'
 			this.sendCommand(cmd, type)
 		},
@@ -557,22 +571,26 @@ export function getActions() {
 		options: [
 			{
 				type: 'dropdown',
-				label: 'Playlist',
+				label: 'Playlist (or type an index, -1 for current, or a variable)',
 				id: 'playlist',
 				default: this.playlistListDefault,
 				choices: this.playlistList,
+				allowCustom: true,
 				required: true,
 			},
 			{
 				type: 'textinput',
+				useVariables: true,
 				label: 'Clip Index/ID/Name',
 				id: 'item',
 				default: '0',
 				required: true,
 			},
 		],
-		callback: (action) => {
-			cmd = `playlists/${action.options.playlist}/items/${action.options.item}/pause`
+		callback: async (action) => {
+			const playlistRef = await this.parseVariablesInString(action.options.playlist)
+			const itemRef = await this.parseVariablesInString(action.options.item)
+			cmd = `playlists/${encodeURIComponent(playlistRef)}/items/${encodeURIComponent(itemRef)}/pause`
 			type = 'GET'
 			this.sendCommand(cmd, type)
 		},
@@ -584,10 +602,11 @@ export function getActions() {
 		options: [
 			{
 				type: 'dropdown',
-				label: 'Playlist',
+				label: 'Playlist (or type an index, -1 for current, or a variable)',
 				id: 'playlist',
 				default: this.playlistListDefault,
 				choices: this.playlistList,
+				allowCustom: true,
 				required: true,
 			},
 			{
@@ -616,7 +635,8 @@ export function getActions() {
 			},
 		],
 		callback: async (action) => {
-			await postClipToPlaylistItem.call(this, action, action.options.playlist)
+			const playlistRef = await this.parseVariablesInString(action.options.playlist)
+			await postClipToPlaylistItem.call(this, action, playlistRef)
 		},
 	}
 
