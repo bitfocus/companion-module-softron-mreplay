@@ -2,7 +2,6 @@ import { combineRgb } from '@companion-module/base'
 
 export function getPresets() {
 	const ColorWhite = combineRgb(255, 255, 255)
-	const ColorBlack = combineRgb(0, 0, 0)
 	const ColorRed = combineRgb(200, 0, 0)
 	const ColorGreen = combineRgb(0, 200, 0)
 	const ColorBlue = combineRgb(0, 100, 200)
@@ -65,7 +64,7 @@ export function getPresets() {
 		options: {},
 		style: {
 			text: '⏸\\nPAUSE',
-			size: '18',
+			size: 'auto',
 			color: ColorWhite,
 			bgcolor: ColorBlue,
 		},
@@ -95,35 +94,38 @@ export function getPresets() {
 	}
 
 	// Forward speeds (slowest to fastest)
-	playbackSpeeds.slice().reverse().forEach((item, index) => {
-		presets[`playback_forward_${item.label}`] = {
-			type: 'button',
-			category: 'Playback Control',
-			name: `Play Forward ${item.label}`,
-			order: 13 + index,
-			options: {},
-			style: {
-				text: `▶\\n${item.label}`,
-				size: '18',
-				color: ColorWhite,
-				bgcolor: ColorGreen,
-			},
-			steps: [
-				{
-					down: [
-						{
-							actionId: 'setPlaybackRate',
-							options: {
-								rate: item.speed,
-							},
-						},
-					],
-					up: [],
+	playbackSpeeds
+		.slice()
+		.reverse()
+		.forEach((item, index) => {
+			presets[`playback_forward_${item.label}`] = {
+				type: 'button',
+				category: 'Playback Control',
+				name: `Play Forward ${item.label}`,
+				order: 13 + index,
+				options: {},
+				style: {
+					text: `▶\\n${item.label}`,
+					size: '18',
+					color: ColorWhite,
+					bgcolor: ColorGreen,
 				},
-			],
-			feedbacks: [],
-		}
-	})
+				steps: [
+					{
+						down: [
+							{
+								actionId: 'setPlaybackRate',
+								options: {
+									rate: item.speed,
+								},
+							},
+						],
+						up: [],
+					},
+				],
+				feedbacks: [],
+			}
+		})
 
 	// Navigation presets - ordered logically
 	const jumpTimes = [
@@ -267,7 +269,7 @@ export function getPresets() {
 		options: {},
 		style: {
 			text: 'MARK\\nLIVE',
-			size: '18',
+			size: 'auto',
 			color: ColorWhite,
 			bgcolor: ColorOrange,
 		},
@@ -277,7 +279,7 @@ export function getPresets() {
 					{
 						actionId: 'createMarker',
 						options: {
-							markerName: 'Marker',
+							markerName: 'Live',
 							reference: 'live',
 							time: '0',
 						},
@@ -296,7 +298,7 @@ export function getPresets() {
 		options: {},
 		style: {
 			text: 'MARK\\nPLAY',
-			size: '18',
+			size: 'auto',
 			color: ColorWhite,
 			bgcolor: ColorOrange,
 		},
@@ -306,7 +308,7 @@ export function getPresets() {
 					{
 						actionId: 'createMarker',
 						options: {
-							markerName: 'Marker',
+							markerName: 'Play',
 							reference: 'playhead',
 							time: '0',
 						},
@@ -347,7 +349,7 @@ export function getPresets() {
 			options: {},
 			style: {
 				text: marker.name,
-				size: '18',
+				size: 'auto',
 				color: ColorWhite,
 				bgcolor: marker.color,
 			},
@@ -390,7 +392,7 @@ export function getPresets() {
 				options: {},
 				style: {
 					text: `${clipType.name}\\n${duration.label}`,
-					size: '18',
+					size: 'auto',
 					color: ColorWhite,
 					bgcolor: clipType.color,
 				},
@@ -630,6 +632,112 @@ export function getPresets() {
 			feedbacks: [],
 		}
 	})
+
+	// Playback Speed Dial presets
+	presets['speed_dial_increase'] = {
+		type: 'button',
+		category: 'Playback Speed Dial',
+		name: 'Playback Speed Increase',
+		order: 1,
+		options: {},
+		style: {
+			text: 'SPD\\n▲',
+			size: '18',
+			color: ColorWhite,
+			bgcolor: ColorGreen,
+		},
+		steps: [
+			{
+				down: [
+					{
+						actionId: 'speedIncrease',
+						options: {},
+					},
+				],
+				up: [],
+			},
+		],
+		feedbacks: [
+			{
+				feedbackId: 'speedAt',
+				options: { target: 'max', value: '1' },
+				style: {
+					color: ColorWhite,
+					bgcolor: combineRgb(80, 80, 80),
+				},
+			},
+		],
+	}
+
+	presets['speed_dial_decrease'] = {
+		type: 'button',
+		category: 'Playback Speed Dial',
+		name: 'Playback Speed Decrease',
+		order: 2,
+		options: {},
+		style: {
+			text: 'SPD\\n▼',
+			size: '18',
+			color: ColorWhite,
+			bgcolor: ColorOrange,
+		},
+		steps: [
+			{
+				down: [
+					{
+						actionId: 'speedDecrease',
+						options: {},
+					},
+				],
+				up: [],
+			},
+		],
+		feedbacks: [
+			{
+				feedbackId: 'speedAt',
+				options: { target: 'min', value: '1' },
+				style: {
+					color: ColorWhite,
+					bgcolor: combineRgb(80, 80, 80),
+				},
+			},
+		],
+	}
+
+	presets['speed_dial_reset'] = {
+		type: 'button',
+		category: 'Playback Speed Dial',
+		name: 'Playback Speed Reset to 1x',
+		order: 3,
+		options: {},
+		style: {
+			text: 'Reset to\\n1x',
+			size: 'auto',
+			color: ColorWhite,
+			bgcolor: ColorBlue,
+		},
+		steps: [
+			{
+				down: [
+					{
+						actionId: 'speedReset',
+						options: {},
+					},
+				],
+				up: [],
+			},
+		],
+		feedbacks: [
+			{
+				feedbackId: 'speedAt',
+				options: { target: 'normal', value: '1' },
+				style: {
+					color: ColorWhite,
+					bgcolor: ColorGreen,
+				},
+			},
+		],
+	}
 
 	return presets
 }

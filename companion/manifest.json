@@ -3,7 +3,7 @@
 	"name": "softron-mreplay",
 	"shortname": "M|Replay",
 	"description": "Module to control M|Replay",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"license": "MIT",
 	"repository": "git+https://github.com/bitfocus/companion-module-softron-mreplay.git",
 	"bugs": "https://github.com/bitfocus/companion-module-softron-mreplay/issues",

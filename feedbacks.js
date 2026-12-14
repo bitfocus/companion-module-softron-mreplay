@@ -1,10 +1,10 @@
 import { combineRgb } from '@companion-module/base'
+import { SPEED_PRESETS } from './actions.js'
 
 export function getFeedbacks() {
 	const feedbacks = {}
 
 	const ColorWhite = combineRgb(255, 255, 255)
-	const ColorBlack = combineRgb(0, 0, 0)
 	const ColorRed = combineRgb(200, 0, 0)
 	const ColorGreen = combineRgb(0, 200, 0)
 	const ColorBlue = combineRgb(0, 0, 200)
@@ -145,6 +145,57 @@ export function getFeedbacks() {
 		options: [],
 		callback: () => {
 			return this.status?.playback_rate < 0
+		},
+	}
+
+	feedbacks.speedAt = {
+		type: 'boolean',
+		name: 'Playback Speed At',
+		description:
+			"Change the style of the button when playback is at the current speed preset's fastest/slowest step, exactly normal (1x), or a custom speed",
+		defaultStyle: {
+			color: ColorWhite,
+			bgcolor: combineRgb(80, 80, 80),
+		},
+		options: [
+			{
+				type: 'dropdown',
+				label: 'Target',
+				id: 'target',
+				default: 'normal',
+				choices: [
+					{ id: 'max', label: 'Preset Max (fastest forward)' },
+					{ id: 'min', label: 'Preset Min (fastest reverse)' },
+					{ id: 'normal', label: 'Normal (1x)' },
+					{ id: 'custom', label: 'Custom speed' },
+				],
+				required: true,
+			},
+			{
+				type: 'textinput',
+				useVariables: true,
+				label: 'Custom Speed',
+				id: 'value',
+				default: '1',
+				isVisible: (options) => options.target === 'custom',
+			},
+		],
+		callback: async ({ options }) => {
+			const rate = this.status?.playback_rate
+			if (rate === undefined) return false
+
+			if (options.target === 'max' || options.target === 'min') {
+				const steps = SPEED_PRESETS[this.currentPreset]?.steps
+				if (!steps) return false
+				return rate === (options.target === 'max' ? steps[steps.length - 1] : steps[0])
+			}
+			if (options.target === 'normal') {
+				return rate === 1
+			}
+
+			const valueStr = (await this.parseVariablesInString(options.value)).trim()
+			const target = valueStr === '' ? NaN : Number(valueStr)
+			return Number.isFinite(target) && rate === target
 		},
 	}
 

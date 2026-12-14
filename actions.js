@@ -1,3 +1,79 @@
+export const SPEED_PRESETS = {
+	standard: {
+		name: 'Standard',
+		steps: [-32, -16, -8, -4, -2, -1, -0.66, -0.33, 0, 0.33, 0.66, 1, 2, 4, 8, 16, 32],
+	},
+	fine: {
+		name: 'Fine',
+		steps: [
+			-32, -16, -8, -4, -2, -1, -0.75, -0.66, -0.5, -0.33, -0.25, -0.1, -0.05, 0, 0.05, 0.1, 0.25, 0.33, 0.5, 0.66,
+			0.75, 1, 2, 4, 8, 16, 32,
+		],
+	},
+}
+
+async function postClipToPlaylistItem(action, playlistId) {
+	const clipRef = await this.parseVariablesInString(action.options.clip)
+	const speedStr = (await this.parseVariablesInString(action.options.speed)).trim()
+	const speed = speedStr === '' ? NaN : Number(speedStr)
+
+	if (!clipRef) {
+		this.log('warn', 'Add Clip to Playlist: no clip reference provided')
+		return
+	}
+	if (!Number.isFinite(speed)) {
+		this.log('warn', `Add Clip to Playlist: invalid playback speed "${speedStr}"`)
+		return
+	}
+	if (Math.abs(speed) > 32) {
+		this.log('warn', `Add Clip to Playlist: playback speed ${speed}x is out of range (-32 to 32)`)
+		return
+	}
+
+	const clip = await this.fetchCommand(`clips/${encodeURIComponent(clipRef)}`)
+	if (!clip?.unique_id) {
+		this.log('warn', `Add Clip to Playlist: could not resolve clip "${clipRef}"`)
+		return
+	}
+
+	const params = {
+		browser_item_unique_id: clip.unique_id,
+		input_unique_id: action.options.camera,
+	}
+
+	// The playlists/{n}/items API takes playback_rate as a percentage integer,
+	// but only accepts forward (positive) values below 100 (0 to 0.99x) -
+	// forward 1x and faster are rejected outright and must be achieved by
+	// omitting the field, which defaults to forward 1x. Reverse (negative)
+	// values are accepted at any magnitude. Verified live against M|Replay 2.3.10b4.
+	if (speed !== 1) {
+		const rate = Math.round(speed * 100)
+		if (rate >= 100) {
+			this.log(
+				'warn',
+				`Add Clip to Playlist: playback speed ${speed}x is not supported (forward speeds 1x and above other than exactly 1x cannot be set on a playlist item)`,
+			)
+			return
+		}
+		params.playback_rate = rate
+	}
+
+	this.sendCommand(`playlists/${encodeURIComponent(playlistId)}/items`, 'POST', params)
+}
+
+function findNearestStepIndex(steps, rate) {
+	let nearest = 0
+	let minDiff = Math.abs(steps[0] - rate)
+	for (let i = 1; i < steps.length; i++) {
+		const diff = Math.abs(steps[i] - rate)
+		if (diff < minDiff) {
+			minDiff = diff
+			nearest = i
+		}
+	}
+	return nearest
+}
+
 export function getActions() {
 	let actions = {}
 
@@ -310,6 +386,8 @@ export function getActions() {
 			if (rate < -32) rate = -32
 			if (rate > 32) rate = 32
 
+			this.status.playback_rate = rate
+			this.updateSourceVariables()
 			cmd = `set_playback_rate?rate=${rate}`
 			type = 'GET'
 			this.sendCommand(cmd, type)
@@ -358,15 +436,17 @@ export function getActions() {
 		options: [
 			{
 				type: 'dropdown',
-				label: 'Playlist',
+				label: 'Playlist (or type an index, -1 for current, or a variable)',
 				id: 'playlist',
 				default: this.playlistListDefault,
 				choices: this.playlistList,
+				allowCustom: true,
 				required: true,
 			},
 		],
-		callback: (action) => {
-			cmd = `playlists/${action.options.playlist}/play`
+		callback: async (action) => {
+			const playlistRef = await this.parseVariablesInString(action.options.playlist)
+			cmd = `playlists/${encodeURIComponent(playlistRef)}/play`
 			type = 'GET'
 			this.sendCommand(cmd, type)
 		},
@@ -377,15 +457,17 @@ export function getActions() {
 		options: [
 			{
 				type: 'dropdown',
-				label: 'Playlist',
+				label: 'Playlist (or type an index, -1 for current, or a variable)',
 				id: 'playlist',
 				default: this.playlistListDefault,
 				choices: this.playlistList,
+				allowCustom: true,
 				required: true,
 			},
 		],
-		callback: (action) => {
-			cmd = `playlists/${action.options.playlist}/pause`
+		callback: async (action) => {
+			const playlistRef = await this.parseVariablesInString(action.options.playlist)
+			cmd = `playlists/${encodeURIComponent(playlistRef)}/pause`
 			type = 'GET'
 			this.sendCommand(cmd, type)
 		},
@@ -396,15 +478,17 @@ export function getActions() {
 		options: [
 			{
 				type: 'dropdown',
-				label: 'Playlist',
+				label: 'Playlist (or type an index, -1 for current, or a variable)',
 				id: 'playlist',
 				default: this.playlistListDefault,
 				choices: this.playlistList,
+				allowCustom: true,
 				required: true,
 			},
 		],
-		callback: (action) => {
-			cmd = `playlists/${action.options.playlist}/stop`
+		callback: async (action) => {
+			const playlistRef = await this.parseVariablesInString(action.options.playlist)
+			cmd = `playlists/${encodeURIComponent(playlistRef)}/stop`
 			type = 'GET'
 			this.sendCommand(cmd, type)
 		},
@@ -415,15 +499,17 @@ export function getActions() {
 		options: [
 			{
 				type: 'dropdown',
-				label: 'Playlist',
+				label: 'Playlist (or type an index, -1 for current, or a variable)',
 				id: 'playlist',
 				default: this.playlistListDefault,
 				choices: this.playlistList,
+				allowCustom: true,
 				required: true,
 			},
 		],
-		callback: (action) => {
-			cmd = `playlists/${action.options.playlist}/skip_previous`
+		callback: async (action) => {
+			const playlistRef = await this.parseVariablesInString(action.options.playlist)
+			cmd = `playlists/${encodeURIComponent(playlistRef)}/skip_previous`
 			type = 'GET'
 			this.sendCommand(cmd, type)
 		},
@@ -434,15 +520,17 @@ export function getActions() {
 		options: [
 			{
 				type: 'dropdown',
-				label: 'Playlist',
+				label: 'Playlist (or type an index, -1 for current, or a variable)',
 				id: 'playlist',
 				default: this.playlistListDefault,
 				choices: this.playlistList,
+				allowCustom: true,
 				required: true,
 			},
 		],
-		callback: (action) => {
-			cmd = `playlists/${action.options.playlist}/skip_next`
+		callback: async (action) => {
+			const playlistRef = await this.parseVariablesInString(action.options.playlist)
+			cmd = `playlists/${encodeURIComponent(playlistRef)}/skip_next`
 			type = 'GET'
 			this.sendCommand(cmd, type)
 		},
@@ -453,22 +541,26 @@ export function getActions() {
 		options: [
 			{
 				type: 'dropdown',
-				label: 'Playlist',
+				label: 'Playlist (or type an index, -1 for current, or a variable)',
 				id: 'playlist',
 				default: this.playlistListDefault,
 				choices: this.playlistList,
+				allowCustom: true,
 				required: true,
 			},
 			{
 				type: 'textinput',
+				useVariables: true,
 				label: 'Clip Index/ID/Name',
 				id: 'item',
 				default: '0',
 				required: true,
 			},
 		],
-		callback: (action) => {
-			cmd = `playlists/${action.options.playlist}/items/${action.options.item}/play`
+		callback: async (action) => {
+			const playlistRef = await this.parseVariablesInString(action.options.playlist)
+			const itemRef = await this.parseVariablesInString(action.options.item)
+			cmd = `playlists/${encodeURIComponent(playlistRef)}/items/${encodeURIComponent(itemRef)}/play`
 			type = 'GET'
 			this.sendCommand(cmd, type)
 		},
@@ -479,24 +571,191 @@ export function getActions() {
 		options: [
 			{
 				type: 'dropdown',
-				label: 'Playlist',
+				label: 'Playlist (or type an index, -1 for current, or a variable)',
 				id: 'playlist',
 				default: this.playlistListDefault,
 				choices: this.playlistList,
+				allowCustom: true,
 				required: true,
 			},
 			{
 				type: 'textinput',
+				useVariables: true,
 				label: 'Clip Index/ID/Name',
 				id: 'item',
 				default: '0',
 				required: true,
 			},
 		],
-		callback: (action) => {
-			cmd = `playlists/${action.options.playlist}/items/${action.options.item}/pause`
+		callback: async (action) => {
+			const playlistRef = await this.parseVariablesInString(action.options.playlist)
+			const itemRef = await this.parseVariablesInString(action.options.item)
+			cmd = `playlists/${encodeURIComponent(playlistRef)}/items/${encodeURIComponent(itemRef)}/pause`
 			type = 'GET'
 			this.sendCommand(cmd, type)
+		},
+	}
+
+	// Add Clip to Playlist
+	actions['addClipToPlaylist'] = {
+		name: 'Add Clip to Playlist',
+		options: [
+			{
+				type: 'dropdown',
+				label: 'Playlist (or type an index, -1 for current, or a variable)',
+				id: 'playlist',
+				default: this.playlistListDefault,
+				choices: this.playlistList,
+				allowCustom: true,
+				required: true,
+			},
+			{
+				type: 'textinput',
+				useVariables: true,
+				label: 'Clip (index, name, or unique ID; -1 = most recent)',
+				id: 'clip',
+				default: '-1',
+				required: true,
+			},
+			{
+				type: 'dropdown',
+				label: 'Camera',
+				id: 'camera',
+				default: this.inputListDefault,
+				choices: this.inputList,
+				required: true,
+			},
+			{
+				type: 'textinput',
+				useVariables: true,
+				label: 'Playback Speed (1 = normal)',
+				id: 'speed',
+				default: '1',
+				required: true,
+			},
+		],
+		callback: async (action) => {
+			const playlistRef = await this.parseVariablesInString(action.options.playlist)
+			await postClipToPlaylistItem.call(this, action, playlistRef)
+		},
+	}
+
+	// Add Clip to Current Playlist
+	actions['addClipToCurrentPlaylist'] = {
+		name: 'Add Clip to Current Playlist',
+		options: [
+			{
+				type: 'textinput',
+				useVariables: true,
+				label: 'Clip (index, name, or unique ID; -1 = most recent)',
+				id: 'clip',
+				default: '-1',
+				required: true,
+			},
+			{
+				type: 'dropdown',
+				label: 'Camera',
+				id: 'camera',
+				default: this.inputListDefault,
+				choices: this.inputList,
+				required: true,
+			},
+			{
+				type: 'textinput',
+				useVariables: true,
+				label: 'Playback Speed (1 = normal)',
+				id: 'speed',
+				default: '1',
+				required: true,
+			},
+		],
+		callback: async (action) => {
+			await postClipToPlaylistItem.call(this, action, '-1')
+		},
+	}
+
+	// Playback Speed Dial - Increase
+	actions['speedIncrease'] = {
+		name: 'Playback Speed - Increase',
+		options: [],
+		callback: () => {
+			const preset = SPEED_PRESETS[this.currentPreset]
+			if (!preset) return
+
+			const currentRate = this.status?.playback_rate ?? 0
+			let idx = findNearestStepIndex(preset.steps, currentRate)
+			if (idx < preset.steps.length - 1) idx++
+
+			const rate = preset.steps[idx]
+			this.status.playback_rate = rate
+			this.updateSourceVariables()
+			cmd = `set_playback_rate?rate=${rate}`
+			type = 'GET'
+			this.sendCommand(cmd, type)
+		},
+	}
+
+	// Playback Speed Dial - Decrease
+	actions['speedDecrease'] = {
+		name: 'Playback Speed - Decrease',
+		options: [],
+		callback: () => {
+			const preset = SPEED_PRESETS[this.currentPreset]
+			if (!preset) return
+
+			const currentRate = this.status?.playback_rate ?? 0
+			let idx = findNearestStepIndex(preset.steps, currentRate)
+			if (idx > 0) idx--
+
+			const rate = preset.steps[idx]
+			this.status.playback_rate = rate
+			this.updateSourceVariables()
+			cmd = `set_playback_rate?rate=${rate}`
+			type = 'GET'
+			this.sendCommand(cmd, type)
+		},
+	}
+
+	// Playback Speed Dial - Reset to 1x
+	actions['speedReset'] = {
+		name: 'Playback Speed - Reset to 1x',
+		options: [],
+		callback: () => {
+			const preset = SPEED_PRESETS[this.currentPreset]
+			if (!preset) return
+
+			let idx = preset.steps.indexOf(1)
+			if (idx === -1) idx = preset.steps.indexOf(0)
+			if (idx === -1) idx = 0
+
+			const rate = preset.steps[idx]
+			this.status.playback_rate = rate
+			this.updateSourceVariables()
+			cmd = `set_playback_rate?rate=${rate}`
+			type = 'GET'
+			this.sendCommand(cmd, type)
+		},
+	}
+
+	// Playback Speed Dial - Set Preset
+	actions['speedSetPreset'] = {
+		name: 'Playback Speed - Set Preset',
+		options: [
+			{
+				type: 'dropdown',
+				label: 'Speed Preset',
+				id: 'preset',
+				default: 'standard',
+				choices: Object.entries(SPEED_PRESETS).map(([id, p]) => ({ id, label: p.name })),
+				required: true,
+			},
+		],
+		callback: (action) => {
+			const presetKey = action.options.preset
+			if (!SPEED_PRESETS[presetKey]) return
+
+			this.currentPreset = presetKey
+			this.updateSpeedVariables()
 		},
 	}
 
